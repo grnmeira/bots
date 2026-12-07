@@ -111,11 +111,11 @@ func (r *ReleaseQualification) getMonitorStatus(context context.Context) (Monito
 		if md[testID] == nil {
 			md[testID] = &TestMetadata{
 				TestID:         testID,
-				ProjectID:      metadata.ProjectID.String(),
-				ClusterName:    metadata.ClusterName.String(),
-				Branch:         metadata.Branch.String(),
-				PrometheusLink: metadata.PrometheusLink.String(),
-				GrafanaLink:    metadata.GrafanaLink.String(),
+				ProjectID:      metadata.ProjectID.String,
+				ClusterName:    metadata.ClusterName.String,
+				Branch:         metadata.Branch.String,
+				PrometheusLink: metadata.PrometheusLink.String,
+				GrafanaLink:    metadata.GrafanaLink.String,
 			}
 		}
 
@@ -149,10 +149,10 @@ func (r *ReleaseQualification) getMonitorStatus(context context.Context) (Monito
 			sms.Status = monitor.Status
 			sms.UpdatedTime = monitor.UpdatedTime
 			sms.TestID = monitor.TestID
-			sms.Description = monitor.Description.String()
+			sms.Description = monitor.Description.String
 			sms.FiredTimes = monitor.FiredTimes.Int64
 			if monitor.LastFiredTime.Valid && !monitor.LastFiredTime.Time.IsZero() {
-				sms.LastFiredTime = monitor.LastFiredTime.String()
+				sms.LastFiredTime = monitor.LastFiredTime.Time.Format(time.RFC3339Nano)
 			}
 		}
 		return nil

@@ -22,11 +22,11 @@ import (
 	"github.com/spf13/cobra"
 
 	"istio.io/bots/policybot/mgrs/syncmgr"
-	"istio.io/bots/policybot/pkg/blobstorage/gcs"
+	"istio.io/bots/policybot/pkg/blobstorage"
+	"istio.io/bots/policybot/pkg/blobstorage/s3"
 	"istio.io/bots/policybot/pkg/cmdutil"
 	"istio.io/bots/policybot/pkg/config"
 	"istio.io/bots/policybot/pkg/gh"
-	"istio.io/bots/policybot/pkg/storage/spanner"
 )
 
 func syncMgrCmd() *cobra.Command {
@@ -53,23 +53,29 @@ func runSyncMgr(reg *config.Registry, secrets *cmdutil.Secrets, syncFilter strin
 
 	core := reg.Core()
 
-	store, err := spanner.NewStore(context.Background(), core.SpannerDatabase)
+	store, err := openDatabase(context.Background())
 	if err != nil {
 		return fmt.Errorf("unable to create storage layer: %v", err)
 	}
 	defer store.Close()
 
-	bq, err := bigquery.NewClient(context.Background(), core.GCPProject)
-	if err != nil {
-		return fmt.Errorf("unable to create BigQuery client: %v", err)
+	var bq *bigquery.Client
+	if flags&syncmgr.Events != 0 {
+		bq, err = bigquery.NewClient(context.Background(), core.GCPProject)
+		if err != nil {
+			return fmt.Errorf("unable to create BigQuery client: %w", err)
+		}
+		defer bq.Close()
 	}
-	defer bq.Close()
 
-	bs, err := gcs.NewStore(context.Background())
-	if err != nil {
-		return fmt.Errorf("unable to create gcs client: %v", err)
+	var bs blobstorage.Store
+	if flags&syncmgr.TestResults != 0 {
+		bs, err = s3.NewStore(context.Background())
+		if err != nil {
+			return fmt.Errorf("unable to create S3 client: %w", err)
+		}
+		defer bs.Close()
 	}
-	defer bs.Close()
 
 	gc := gh.NewThrottledClient(context.Background(), secrets.GitHubToken)
 	mgr := syncmgr.New(gc, store, bq, bs, reg, core.Robots)

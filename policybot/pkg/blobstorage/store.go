@@ -40,7 +40,7 @@ type Bucket interface {
 	ListPrefixesProducer(ctx context.Context, prefix string) pipeline.Pipeline
 	ListItemsProducer(ctx context.Context, prefix string) chan pipeline.OutResult
 
-	// ListItems returns a slice of GCS object names that begin with the input
+	// ListItems returns a slice of object names that begin with the input
 	// prefix.
 	ListItems(ctx context.Context, prefix string) ([]string, error)
 }

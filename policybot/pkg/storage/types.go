@@ -15,16 +15,15 @@
 package storage
 
 import (
+	"database/sql"
 	"time"
-
-	"cloud.google.com/go/spanner"
 )
 
-// This file defines the shapes we csn read/write to/from the DB. Before
-// adding a new column, it must pre-exist in Spanner. The order of steps
+// This file defines the shapes we can read/write to/from the DB. Before
+// adding a new column, it must pre-exist in PostgreSQL. The order of steps
 // is as follows:
 //
-//     1. Add the column to Spanner (which must be nullable).
+//     1. Add the column to PostgreSQL (which must be nullable).
 //     2. Add the field with a pointer type to the storage struct, to
 //        allow nil value.
 //     3. Run syncer to populate the column.
@@ -144,37 +143,37 @@ type Monitor struct {
 	Status string
 	// ProjectID points to the project where the test is running
 	// Optional: keep it for backward compatibility
-	ProjectID spanner.NullString
+	ProjectID sql.NullString
 	// ClusterName points to the cluster where the test is running
-	ClusterName spanner.NullString
+	ClusterName sql.NullString
 	TestID      string
 	// Branch of the test, e.g. release-1.7
 	Branch string
 	// Description of the monitor
-	Description spanner.NullString
+	Description sql.NullString
 	// UpdatedTime represents the time of the monitor status update
 	UpdatedTime time.Time
 	// LastFiredTime represents the last timestamp when the alert is fired.
-	LastFiredTime spanner.NullTime
+	LastFiredTime sql.NullTime
 	// FiredTimes represents the number of times the monitor fired alerts.
-	FiredTimes spanner.NullInt64
+	FiredTimes sql.NullInt64
 	IsActive   *bool
 }
 
 // ReleaseQualTestMetadata represents the metadata of specific test run.
 type ReleaseQualTestMetadata struct {
 	// ProjectID points to the project where the test is running
-	ProjectID spanner.NullString
+	ProjectID sql.NullString
 	// ClusterName points to the cluster where the test is running
-	ClusterName spanner.NullString
+	ClusterName sql.NullString
 	// TestID is the ID of specific Test run
 	TestID string
 	// Branch of the test, e.g. release-1.7
-	Branch spanner.NullString
+	Branch sql.NullString
 	// PrometheusLink links to prometheus running in the cluster
-	PrometheusLink spanner.NullString
+	PrometheusLink sql.NullString
 	// GrafanaLink links to prometheus running in the cluster
-	GrafanaLink spanner.NullString
+	GrafanaLink sql.NullString
 }
 
 type BotActivity struct {

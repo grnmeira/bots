@@ -23,9 +23,6 @@ type CoreRecord struct {
 
 	ServerPort int `json:"server_port"`
 
-	// The path to the Google Cloud Spanner database to use
-	SpannerDatabase string `json:"spanner_db"`
-
 	// Name to use as sender when sending emails
 	EmailFrom string `json:"email_from"`
 
@@ -35,7 +32,7 @@ type CoreRecord struct {
 	// The amount of time cache state is kept around before being discarded
 	CacheTTL Duration `json:"cache_ttl"`
 
-	// Name of GCP project that holds the GCS test buckets
+	// GCP project billed for GitHub Archive queries
 	GCPProject string `json:"gcp_project"`
 
 	// Time window within which a maintainer is considered active on the project

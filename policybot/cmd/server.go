@@ -34,12 +34,11 @@ import (
 	"istio.io/bots/policybot/handlers/githubwebhook/watcher"
 	"istio.io/bots/policybot/handlers/githubwebhook/welcomer"
 	"istio.io/bots/policybot/mgrs/lifecyclemgr"
-	"istio.io/bots/policybot/pkg/blobstorage/gcs"
+	"istio.io/bots/policybot/pkg/blobstorage/s3"
 	"istio.io/bots/policybot/pkg/cmdutil"
 	"istio.io/bots/policybot/pkg/config"
 	"istio.io/bots/policybot/pkg/gh"
 	"istio.io/bots/policybot/pkg/storage/cache"
-	"istio.io/bots/policybot/pkg/storage/spanner"
 	"istio.io/istio/pkg/log"
 )
 
@@ -49,6 +48,7 @@ const (
 
 func serverCmd() *cobra.Command {
 	httpsOnlyVar := false
+	var listenHost string
 
 	serverCmd, _ := cmdutil.Run("server", "Starts the policybot server", 0,
 		cmdutil.GithubOAuthClientID|
@@ -58,10 +58,11 @@ func serverCmd() *cobra.Command {
 			cmdutil.ConfigRepo|
 			cmdutil.GitHubToken|
 			cmdutil.ControlZ, func(reg *config.Registry, secrets *cmdutil.Secrets) error {
-			return runServer(reg, secrets, httpsOnlyVar)
+			return runServer(reg, secrets, httpsOnlyVar, listenHost)
 		})
 
 	serverCmd.PersistentFlags().BoolVarP(&httpsOnlyVar, "https_only", "", httpsOnlyVar, httpsOnly)
+	serverCmd.Flags().StringVar(&listenHost, "listen-host", "", "Host address to bind (default: all interfaces)")
 
 	return serverCmd
 }
@@ -79,9 +80,9 @@ type server struct {
 // If config comes from a repo-based directory, this will also try to run the server, but if an error
 // occurs, it will refetch the config every minute and try again. And so in that case, this
 // function never returns.
-func runServer(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly bool) error {
+func runServer(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly bool, listenHost string) error {
 	for {
-		if err := runWithConfig(reg, secrets, httpsOnly); err != nil {
+		if err := runWithConfig(reg, secrets, httpsOnly, listenHost); err != nil {
 			if reg.OriginRepo() != (gh.RepoDesc{}) {
 				log.Errorf("Unable to initialize server likely due to bad config, waiting for 1 minute and then will try again: %v", err)
 				time.Sleep(time.Minute)
@@ -109,18 +110,18 @@ func runServer(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly bool) e
 	}
 }
 
-func runWithConfig(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly bool) error {
+func runWithConfig(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly bool, listenHost string) error {
 	log.Debugf("Starting up")
 
 	core := reg.Core()
 
-	store, err := spanner.NewStore(context.Background(), core.SpannerDatabase)
+	store, err := openDatabase(context.Background())
 	if err != nil {
 		return fmt.Errorf("unable to create storage layer: %v", err)
 	}
 	defer store.Close()
 
-	bs, err := gcs.NewStore(context.Background())
+	bs, err := s3.NewStore(context.Background())
 	if err != nil {
 		return fmt.Errorf("unable to create blob storage layer: %v", err)
 	}
@@ -145,7 +146,7 @@ func runWithConfig(reg *config.Registry, secrets *cmdutil.Secrets, httpsOnly boo
 		return fmt.Errorf("unable to create boilerplate cleaner: %v", err)
 	}
 
-	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", core.ServerPort))
+	listener, err := net.Listen("tcp", net.JoinHostPort(listenHost, fmt.Sprint(core.ServerPort)))
 	if err != nil {
 		return fmt.Errorf("unable to listen to port: %v", err)
 	}

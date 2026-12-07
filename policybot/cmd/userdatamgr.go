@@ -23,7 +23,6 @@ import (
 	"istio.io/bots/policybot/mgrs/userdatamgr"
 	"istio.io/bots/policybot/pkg/cmdutil"
 	"istio.io/bots/policybot/pkg/config"
-	"istio.io/bots/policybot/pkg/storage/spanner"
 )
 
 func userdataMgrCmd() *cobra.Command {
@@ -34,9 +33,7 @@ func userdataMgrCmd() *cobra.Command {
 }
 
 func runUserdataMgr(reg *config.Registry, secrets *cmdutil.Secrets) error {
-	core := reg.Core()
-
-	store, err := spanner.NewStore(context.Background(), core.SpannerDatabase)
+	store, err := openDatabase(context.Background())
 	if err != nil {
 		return fmt.Errorf("unable to create storage layer: %v", err)
 	}

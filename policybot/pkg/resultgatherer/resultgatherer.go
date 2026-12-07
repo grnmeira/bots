@@ -22,14 +22,15 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
-	"cloud.google.com/go/storage"
 	"sigs.k8s.io/yaml"
 
 	"istio.io/bots/policybot/pkg/blobstorage"
@@ -115,7 +116,7 @@ func (trg *TestResultGatherer) getBucket() blobstorage.Bucket {
 	return trg.Client.Bucket(trg.BucketName)
 }
 
-// GetTest given a gcs path that contains test results in the format [testname]/[runnumber]/[resultfiles], return a map of testname to []runnumber
+// GetTest given an object prefix containing [testname]/[runnumber]/[resultfiles], return a map of testname to []runnumber
 // Client: client used to get buckets and objects.
 // PrNum: the PR number inputted.
 // Return []Tests return a slice of Tests objects.
@@ -146,7 +147,7 @@ func (trg *TestResultGatherer) getInformationFromFinishedFile(ctx context.Contex
 	var finish finished
 
 	if err != nil {
-		return nil, fmt.Errorf("error retrieving finished.json from %s: %v", pref, err)
+		return nil, fmt.Errorf("error retrieving finished.json from %s: %w", pref, err)
 	}
 
 	defer nrdr.Close()
@@ -286,7 +287,7 @@ func (trg *TestResultGatherer) getEnvironmentalSignatures(ctx context.Context, t
 
 func (trg *TestResultGatherer) getTestRunArtifacts(ctx context.Context, testRun string) ([]string, error) {
 	artifacts, err := trg.getBucket().ListItems(ctx, testRun+"artifacts/")
-	// spanner has a limit to the number of artifacts allowed, but it's in bytes.  1000 should be plenty.
+	// Bound the artifact listing stored with each test result.
 	if len(artifacts) > 1000 {
 		artifacts = artifacts[:1000]
 	}
@@ -295,7 +296,6 @@ func (trg *TestResultGatherer) getTestRunArtifacts(ctx context.Context, testRun 
 
 // getManyResults function return the status of test passing, clone failure, sha number, base sha for each test
 // run under each test suite for the given pr.
-// Client: client used to get buckets and objects from google cloud storage.
 // TestSlice: a slice of Tests objects containing all tests and the path to folder for each test run for the test under such pr.
 // Return a map of test suite name -- pr number -- run number -- FortestResult objects.
 func (trg *TestResultGatherer) getManyResults(ctx context.Context, testSlice map[string][]string,
@@ -417,7 +417,7 @@ func (trg *TestResultGatherer) GetTestResult(ctx context.Context, testName strin
 		testResult.StartTime = time.Unix(started.Timestamp, 0)
 
 		finished, err := trg.getInformationFromFinishedFile(ctx, testRun)
-		if err != storage.ErrObjectNotExist {
+		if !errors.Is(err, fs.ErrNotExist) {
 			if err != nil {
 				return nil, err
 			}
@@ -562,7 +562,7 @@ func (trg *TestResultGatherer) GetPostSubmitTestResult(ctx context.Context, test
 		testResult.StartTime = time.Unix(started.Timestamp, 0)
 
 		finished, err := trg.getInformationFromFinishedFile(ctx, testRun)
-		if err != storage.ErrObjectNotExist {
+		if !errors.Is(err, fs.ErrNotExist) {
 			if err != nil {
 				return nil, err
 			}
@@ -632,7 +632,7 @@ func (trg *TestResultGatherer) GetPostSubmitTestResult(ctx context.Context, test
 	return allTestResult, err
 }
 
-// Read in gcs the folder of the given pr number and write the result of each test runs into a slice of TestFlake struct.
+// Read the prefix for the given PR number and collect its test runs.
 func (trg *TestResultGatherer) CheckTestResultsForPr(ctx context.Context, orgLogin string, repoName string, prNum string) ([]*store.TestResult, error) {
 	testSlice, err := trg.GetTestsForPR(ctx, orgLogin, repoName, prNum)
 	if err != nil {

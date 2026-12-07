@@ -23,7 +23,7 @@ import (
 
 	"gotest.tools/assert"
 
-	"istio.io/bots/policybot/pkg/blobstorage/gcs"
+	"istio.io/bots/policybot/pkg/blobstorage/s3"
 	"istio.io/bots/policybot/pkg/pipeline"
 	"istio.io/bots/policybot/pkg/storage"
 )
@@ -58,9 +58,9 @@ func TestTestResultGatherer(t *testing.T) {
 
 	prNum := "110"
 
-	client, err := gcs.NewStore(context)
+	client, err := s3.NewStore(context)
 	if err != nil {
-		t.Fatalf("unable to create GCS client: %v", err)
+		t.Fatalf("unable to create S3 client: %v", err)
 	}
 
 	start := time.Now()
@@ -112,9 +112,9 @@ func TestPostSubmitTestResultGatherer(t *testing.T) {
 	assert.NilError(t, err)
 	correctInfo.Sha = shaBytes
 
-	client, err := gcs.NewStore(context)
+	client, err := s3.NewStore(context)
 	if err != nil {
-		t.Fatalf("unable to create GCS client: %v", err)
+		t.Fatalf("unable to create S3 client: %v", err)
 	}
 
 	start := time.Now()

@@ -24,7 +24,7 @@ import (
 	"istio.io/istio/pkg/log"
 )
 
-// UserdataMgr populates Spanner with the set of known affiliated users
+// UserdataMgr populates PostgreSQL with the set of known affiliated users
 type UserdataMgr struct {
 	store storage.Store
 	reg   *config.Registry

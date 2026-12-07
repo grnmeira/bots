@@ -23,7 +23,6 @@ robots:
   - istio-release-robot
   - istio-testing
 
-spanner_db: projects/istio-testing/instances/istio-policy-bot/databases/main
 gcp_project: istio-testing
 email_from: Istio Policy Bot
 email_origin_address: noreply@istio.io
